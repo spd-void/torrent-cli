@@ -1,0 +1,32 @@
+{
+  "name": "@spd-void/torrent-cli",
+  "version": "1.0.0",
+  "description": "A fast, resumable BitTorrent CLI with live progress",
+  "type": "module",
+  "bin": {
+    "torrent-cli": "bin/torrent-cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node bin/torrent-cli.js",
+    "test": "node --test",
+    "check": "node --check bin/torrent-cli.js && node --check src/options.js && node --check src/download.js && node --check src/reporter.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/spd-void/torrent-cli.git"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "parse-torrent": "^11.0.24",
+    "webtorrent": "^3.0.21"
+  }
+}
