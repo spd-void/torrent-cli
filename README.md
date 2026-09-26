@@ -2,6 +2,10 @@
 
 A command-line BitTorrent downloader for `.torrent` files and magnet links. Downloads pieces concurrently from multiple peers, verifies their hashes, and saves all files to disk. Built on [WebTorrent](https://webtorrent.io/docs).
 
+![Terminal dashboard during a live local transfer](docs/tui.png)
+
+Dashboard captured during a real local transfer; colors follow your terminal theme.
+
 ## Install
 
 Requires **Node.js 22 or newer** and npm.
@@ -32,7 +36,21 @@ torrent-cli example.torrent --json > progress.jsonl
 
 Quote magnet links to protect `&` from your shell. The magnet above is a placeholder; use a real link with a BitTorrent v1 hash.
 
-The live terminal display shows progress, downloaded/total bytes, download and upload speeds, peer count, verified pieces, and ETA. Output redirected to a file uses plain progress lines every five seconds. `--json` emits structured events every second, including during metadata discovery; `--quiet` prints only errors.
+Interactive terminals open a full-screen dashboard with overall progress, download/upload speeds, peer count, ETA, elapsed time, a rolling download-speed graph, and a live verified-piece map. The Files view shows each file’s size and progress; Activity keeps the latest 100 discovery, warning, and completion messages. The layout adapts to terminal resizing and handles wide Unicode filenames.
+
+| Key | Action |
+| --- | --- |
+| `Tab` | Switch Files / Activity |
+| `f` / `a` | Open Files / Activity |
+| `↑` / `↓` or `k` / `j` | Scroll the current view |
+| `Page Up` / `Page Down` | Scroll a page |
+| `Home` / `End` | Jump to the first / last page |
+| `?` / `Esc` | Show / hide help |
+| `q` / `Ctrl+C` | Stop safely and preserve downloaded pieces |
+
+The piece map follows the torrent’s piece order: `░` means missing, `▒` partially verified, and `█` fully verified. Each cell groups pieces; it is not a sequential download animation. The graph retains up to 60 speed samples, taken at most once per second.
+
+Completion, interruption, and errors restore your terminal and leave a summary in shell scrollback. `--seed` keeps the dashboard open after completion. `NO_COLOR=1` disables colors; `--plain` selects plain progress lines. Redirected output and `TERM=dumb` use plain lines automatically, every five seconds. `--json` emits structured events every second, including during metadata discovery; `--quiet` prints only errors. Keyboard controls are available when stdin is a terminal.
 
 Downloads exit after completion. `--seed` keeps the client running to share the completed files. BitTorrent also uploads available pieces while downloading. Press Ctrl+C to stop cleanly. To **resume**, run the same command with the same output directory: existing pieces are hash-checked, and missing or corrupt pieces are downloaded again. Keep the original `.torrent` or magnet link; no separate resume database is needed. Files with the same paths in the output directory are treated as torrent data and can be repaired/overwritten, so use a dedicated directory for each unrelated download.
 
@@ -50,6 +68,7 @@ Downloads exit after completion. `--seed` keeps the client running to share the 
 | `--no-discovery` | Off | Disable trackers, DHT, LAN discovery, PEX, web seeds, and NAT mapping; use direct peers |
 | `--timeout <seconds>` | `300` | Maximum time without a verified piece, including waiting for metadata; `0` disables |
 | `--seed` | Off | Continue seeding after completion |
+| `--plain` | Off | Plain progress lines instead of the interactive dashboard |
 | `--json` | Off | Newline-delimited JSON on stdout, including errors |
 | `--quiet` | Off | Errors only, on stderr; incompatible with `--json` |
 | `-h, --help` | | Show usage |
@@ -80,7 +99,7 @@ npm test
 npm pack --dry-run
 ```
 
-Tests create a local multi-file torrent and two real TCP seeders. They verify byte-for-byte file and magnet downloads, data transfer from both peers, empty files, offline resume, corruption repair, interruption/resume, seeding shutdown, metadata timeout, input validation, and unsafe paths. They do not require public trackers or internet access after dependency installation. CI runs on Linux, macOS, and Windows with Node 22 and 24; POSIX signal tests are skipped on Windows.
+Tests create a local multi-file torrent and two real TCP seeders. They verify byte-for-byte file and magnet downloads, data transfer from both peers, empty files, offline resume, corruption repair, interruption/resume, seeding shutdown, metadata timeout, input validation, and unsafe paths. Dashboard tests also exercise an xterm emulator, Unicode layout across small and large terminals, keyboard navigation, and actual POSIX pseudo-terminal downloads, resizing, quitting, and failure cleanup. The POSIX terminal tests require Python 3. They do not require public trackers or internet access after dependency installation. CI runs on Linux, macOS, and Windows with Node 22 and 24; POSIX signal and pseudo-terminal tests are skipped on Windows; renderer and keyboard lifecycle tests run on every platform.
 
 ### Dependency audit
 

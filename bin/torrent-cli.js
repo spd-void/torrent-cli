@@ -20,14 +20,16 @@ else if (opts?.version) {
   process.stdout.write(pkg.version + '\n')
 } else if (opts) {
   const emit = reporter(opts)
-  const { prepareInput, download } = await import('../src/download.js')
-  let input
-  try { input = await prepareInput(opts.input) } catch (error) {
-    emit('error', { message: error.message }); process.exitCode = 2
-  }
-  if (input) {
-    try { process.exitCode = await download(input, opts, emit) } catch (error) {
-      emit('error', { message: error.message }); process.exitCode = 1
+  try {
+    const { prepareInput, download } = await import('../src/download.js')
+    let input
+    try { input = await prepareInput(opts.input) } catch (error) {
+      emit('error', { message: error.message }); process.exitCode = 2
     }
-  }
+    if (input) {
+      try { process.exitCode = await download(input, opts, emit) } catch (error) {
+        emit('error', { message: error.message }); process.exitCode = 1
+      }
+    }
+  } finally { emit.close() }
 }

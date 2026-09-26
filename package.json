@@ -17,8 +17,8 @@
   },
   "scripts": {
     "start": "node bin/torrent-cli.js",
-    "test": "node --test",
-    "check": "node --check bin/torrent-cli.js && node --check src/options.js && node --check src/download.js && node --check src/reporter.js"
+    "test": "node --test test/*.test.js",
+    "check": "node --check bin/torrent-cli.js && node --check src/options.js && node --check src/download.js && node --check src/reporter.js && node --check src/tui.js && node --check src/format.js"
   },
   "repository": {
     "type": "git",
@@ -27,6 +27,10 @@
   "license": "MIT",
   "dependencies": {
     "parse-torrent": "^11.0.24",
+    "string-width": "^8.3.0",
     "webtorrent": "^3.0.21"
+  },
+  "devDependencies": {
+    "@xterm/headless": "^6.0.0"
   }
 }

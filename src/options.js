@@ -18,6 +18,7 @@ Options:
       --timeout <seconds>       Fail after no verified-piece progress (default: 300;
                                 0 disables; also covers metadata discovery)
       --seed                    Keep seeding after completion until Ctrl+C
+      --plain                   Plain progress lines instead of the dashboard
       --json                    Emit newline-delimited JSON events
       --quiet                   Only print errors
   -h, --help                    Show help
@@ -52,7 +53,7 @@ export function options(args) {
     peer: { type: 'string', multiple: true, default: [] },
     tracker: { type: 'string', multiple: true, default: [] },
     'no-discovery': { type: 'boolean' }, seed: { type: 'boolean' },
-    json: { type: 'boolean' }, quiet: { type: 'boolean' },
+    plain: { type: 'boolean' }, json: { type: 'boolean' }, quiet: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' }
   } })
   if (v.help || v.version) return { help: v.help, version: v.version }
@@ -73,6 +74,6 @@ export function options(args) {
     downloadLimit: v['download-limit'] ? rate(v['download-limit']) : -1,
     uploadLimit: v['upload-limit'] ? rate(v['upload-limit']) : -1,
     peers: v.peer, trackers: v.tracker, discovery: !v['no-discovery'],
-    seed: !!v.seed, json: !!v.json, quiet: !!v.quiet
+    seed: !!v.seed, plain: !!v.plain, json: !!v.json, quiet: !!v.quiet
   }
 }

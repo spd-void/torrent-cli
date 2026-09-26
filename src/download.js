@@ -57,6 +57,7 @@ export async function download(input, opts, emit, signals = process) {
     let state = 'discovering'
     let lastActivity = Date.now()
     let piecesComplete = 0
+    let pieceBuckets = [], pieceBucketSizes = []
     const started = Date.now()
     const finish = (error, code = 0) => {
       if (closing) return
@@ -86,7 +87,11 @@ export async function download(input, opts, emit, signals = process) {
         uploaded: torrent.uploaded || 0, peers: torrent.numPeers || 0,
         piecesComplete, piecesTotal: torrent.pieces?.length || 0,
         eta: speed > 0 ? Math.max(0, total - downloaded) / speed : null,
-        elapsed: (Date.now() - started) / 1000
+        elapsed: (Date.now() - started) / 1000,
+        ...(emit.wantsDetails ? {
+          pieceMap: pieceBuckets.map((count, i) => count / pieceBucketSizes[i]),
+          files: torrent.files.map(file => ({ path: file.path, length: file.length, progress: file.progress }))
+        } : {})
       })
     }
     signals.on('SIGINT', onInterrupt)
@@ -119,13 +124,20 @@ export async function download(input, opts, emit, signals = process) {
       torrent.once('metadata', () => {
         if (closing) return
         try { validatePaths(root, torrent.files) } catch (error) { finish(error); return }
+        const count = Math.min(64, torrent.pieces.length)
+        pieceBuckets = Array(count).fill(0)
+        pieceBucketSizes = pieceBuckets.map((_, i) => Math.ceil((i + 1) * torrent.pieces.length / count) - Math.ceil(i * torrent.pieces.length / count))
         lastActivity = Date.now()
         state = 'verifying'
         emit('metadata', { name: torrent.name, infoHash: torrent.infoHash, total: torrent.length,
           files: torrent.files.map(file => ({ path: file.path, length: file.length })) })
         snapshot()
       })
-      torrent.on('verified', () => { piecesComplete++; lastActivity = Date.now() })
+      torrent.on('verified', index => {
+        piecesComplete++
+        if (pieceBuckets.length) pieceBuckets[Math.floor(index * pieceBuckets.length / torrent.pieces.length)]++
+        lastActivity = Date.now()
+      })
       torrent.once('ready', () => { state = 'downloading'; lastActivity = Date.now(); snapshot() })
       torrent.once('done', async () => {
         if (closing) return

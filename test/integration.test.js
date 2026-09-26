@@ -171,3 +171,63 @@ test('plain and quiet output complete without terminal escape sequences', async 
   assert.equal(quiet.stdout, '')
   assert.equal(quiet.stderr, '')
 })
+
+test('real TTY: live download, keyboard views, resize, completion and terminal restoration', { skip: process.platform === 'win32', timeout: 45000 }, async () => {
+  const { runPty } = await import('./helpers/pty.js')
+  const output = join(root, 'tui-download')
+  let stage = 0
+  const result = await runPty([cli, torrentPath, '-o', output, '--no-discovery', ...peers, '--download-limit', '1MiB'], (screen, keys) => {
+    if (stage === 0 && screen.includes('Downloading') && /PIECES · [1-9]\d*\//.test(screen)) {
+      stage++; keys.type('\t')
+    } else if (stage === 1 && screen.includes('▸ ACTIVITY')) {
+      stage++; keys.resize(45, 16)
+    } else if (stage === 2 && screen.includes('TORRENT')) {
+      stage++; keys.type('f'); keys.resize(100, 30)
+    } else if (stage === 3 && screen.includes('▸ FILES') && screen.split('\n')[0].indexOf('Downloading') > 60) {
+      stage++
+    }
+  })
+  assert.equal(result.exit, 0, result.raw)
+  assert.equal(stage, 4)
+  assert.ok(result.screens.some(screen => screen.includes('payload.bin')))
+  assert.ok(result.screens.some(screen => /PIECES · [1-9]\d*\//.test(screen)))
+  assert.ok(result.screens.some(screen => screen.includes('last 60 samples')))
+  assert.ok(!result.raw.includes('\ufffd'), 'PTY transport must preserve split UTF-8 characters')
+  assert.ok(result.restored, 'raw input mode must be restored')
+  assert.ok(result.normal, 'alternate screen must be closed')
+  assert.match(result.screens.at(-1), /Complete: fixture/)
+  await verify(output)
+})
+
+test('real TTY: q exits discovery safely and restores the cursor and input mode', { skip: process.platform === 'win32' }, async () => {
+  const { runPty } = await import('./helpers/pty.js')
+  let sent = false
+  const result = await runPty([cli, magnet, '-o', join(root, 'tui-quit'), '--no-discovery'], (screen, keys) => {
+    if (!sent && screen.includes('Finding peers')) { sent = true; keys.type('q') }
+  })
+  assert.equal(result.exit, 130, result.raw)
+  assert.ok(result.restored && result.normal)
+  assert.match(result.raw, /\x1b\[\?25h/)
+  assert.match(result.screens.at(-1), /Stopped/)
+})
+
+test('real TTY: timeout restores terminal and leaves a readable error', { skip: process.platform === 'win32' }, async () => {
+  const { runPty } = await import('./helpers/pty.js')
+  const result = await runPty([cli, magnet, '-o', join(root, 'tui-timeout'), '--no-discovery', '--timeout', '1'])
+  assert.equal(result.exit, 1, result.raw)
+  assert.ok(result.restored && result.normal)
+  assert.match(result.screens.at(-1), /No verified-piece progress/)
+})
+
+
+test('real TTY: completed seed dashboard stays open and Ctrl+C stops it', { skip: process.platform === 'win32' }, async () => {
+  const { runPty } = await import('./helpers/pty.js')
+  let sent = false
+  const result = await runPty([cli, torrentPath, '-o', dirname(source), '--no-discovery', '--seed'], (screen, keys) => {
+    if (!sent && screen.includes('Seeding')) { sent = true; keys.type('\x03') }
+  })
+  assert.ok(sent)
+  assert.equal(result.exit, 130, result.raw)
+  assert.ok(result.restored && result.normal)
+  assert.match(result.screens.at(-1), /Stopped/)
+})
